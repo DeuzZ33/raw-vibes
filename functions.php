@@ -24,18 +24,32 @@ add_action('after_setup_theme', 'raw_apparel_setup');
 
 function raw_apparel_assets(): void
 {
+    $css_path = get_template_directory() . '/assets/css/main.css';
+    $css_uri = get_template_directory_uri() . '/assets/css/main.css';
+    $css_version = RAW_APPAREL_VERSION;
+    if (file_exists($css_path)) {
+        $css_version = (string) filemtime($css_path);
+    }
+
     wp_enqueue_style(
         'raw-apparel-main',
-        get_template_directory_uri() . '/assets/css/main.css',
+        $css_uri,
         [],
-        RAW_APPAREL_VERSION
+        $css_version
     );
+
+    $js_path = get_template_directory() . '/assets/js/main.js';
+    $js_uri = get_template_directory_uri() . '/assets/js/main.js';
+    $js_version = RAW_APPAREL_VERSION;
+    if (file_exists($js_path)) {
+        $js_version = (string) filemtime($js_path);
+    }
 
     wp_enqueue_script(
         'raw-apparel-main',
-        get_template_directory_uri() . '/assets/js/main.js',
+        $js_uri,
         [],
-        RAW_APPAREL_VERSION,
+        $js_version,
         true
     );
 }
