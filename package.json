@@ -1,0 +1,13 @@
+{
+  "name": "raw-apparel-store",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "sass": "sass assets/scss/main.scss assets/css/main.css --style=expanded",
+    "sass:watch": "sass --watch assets/scss/main.scss:assets/css/main.css --style=expanded"
+  },
+  "devDependencies": {
+    "sass": "^1.89.0"
+  }
+}
+
