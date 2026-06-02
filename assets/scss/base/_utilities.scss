@@ -1,0 +1,15 @@
+// =============================================
+// UTILITIES
+// =============================================
+
+.container {
+    width: 100%;
+    max-width: $container;
+    margin: 0 auto;
+    padding: 0 20px;
+}
+
+/* Small utility helpers */
+.text-center {
+    text-align: center;
+}

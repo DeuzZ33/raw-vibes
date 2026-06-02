@@ -3,76 +3,163 @@
 // =============================================
 
 .hero {
-    height: 100vh;
-    min-height: 650px;
-    background: linear-gradient(rgba(10,10,10,0.65), rgba(10,10,10,0.75)), 
+    min-height: calc(100vh - 85px);
+    background: linear-gradient(180deg, rgba(10,10,10,0.94) 0%, rgba(10,10,10,0.88) 38%, rgba(10,10,10,0.95) 100%),
                 url('../images/hero-bg.jpg') center/cover no-repeat;
-    display: flex;
+    display: grid;
     align-items: center;
     color: white;
     position: relative;
 }
 
-.hero__content {
+.hero-grid {
     max-width: $container;
     margin: 0 auto;
     padding: 0 20px;
-    text-align: center;
-    z-index: 2;
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 3rem;
+    align-items: center;
 }
 
-.hero__subtitle {
-    font-size: 1.35rem;
+.hero-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1.75rem;
+}
+
+.hero-copy .eyebrow {
+    font-size: 0.95rem;
     letter-spacing: 3px;
     text-transform: uppercase;
-    margin-bottom: 1rem;
-    opacity: 0.9;
-}
-
-.hero__title {
-    font-size: 4.5rem;
-    line-height: 1.1;
-    margin-bottom: 1.5rem;
-    font-weight: 800;
+    color: rgba($secondary, 0.75);
+    margin: 0;
 }
 
 .hero__description {
-    font-size: 1.25rem;
-    max-width: 600px;
-    margin: 0 auto 2.5rem;
-    opacity: 0.95;
+    font-size: 1.2rem;
+    max-width: 620px;
+    line-height: 1.8;
+    color: rgba($secondary, 0.92);
+}
+
+.hero-visual {
+    display: flex;
+    justify-content: center;
+}
+
+.hero-panel {
+    width: 100%;
+    max-width: 420px;
+    padding: 2rem;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 32px;
+    box-shadow: 0 35px 90px rgba(0,0,0,0.3);
+    position: relative;
+}
+
+.hero-panel span {
+    display: inline-block;
+    margin-bottom: 1.5rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-size: 0.9rem;
+    color: $accent;
+}
+
+.hero-panel h2 {
+    font-size: 3rem;
+    line-height: 1.05;
+    margin: 0 0 1rem;
+}
+
+.hero-panel p {
+    color: rgba($secondary, 0.8);
+    line-height: 1.75;
+    margin-bottom: 2rem;
+}
+
+.hero-panel-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    color: rgba($secondary, 0.75);
+    font-size: 0.95rem;
+}
+
+.hero-panel-footer span {
+    background: rgba(255,255,255,0.05);
+    padding: 0.75rem 1rem;
+    border-radius: 999px;
+}
+
+.hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    color: rgba($secondary, 0.7);
+    font-size: 0.95rem;
+}
+
+.hero-meta span {
+    background: rgba(255,255,255,0.05);
+    padding: 0.85rem 1rem;
+    border-radius: 999px;
 }
 
 .btn {
-    display: inline-block;
-    padding: 16px 42px;
-    background: $accent;
-    color: $primary;
-    font-weight: 600;
-    border-radius: 0;
-    transition: $transition;
-    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem 2rem;
+    text-decoration: none;
+    border-radius: 999px;
+    font-weight: 700;
     letter-spacing: 1px;
-    font-size: 1.05rem;
+    transition: $transition;
 }
 
 .btn:hover {
-    background: $secondary;
-    color: $primary;
-    transform: translateY(-3px);
+    transform: translateY(-2px);
 }
 
-// Responsive Hero
+.button-primary {
+    background: $accent;
+    color: $primary;
+}
+
+.button-secondary {
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.35);
+    color: rgba($primary, 0.95);
+}
+
+.button-secondary:hover {
+    background: rgba(255,255,255,0.08);
+}
+
+.hero-panel:hover {
+    transform: translateY(-6px);
+    transition: $transition;
+}
+
 @media (max-width: $bp-tablet) {
-    .hero {
-        min-height: 550px;
+    .hero-grid {
+        grid-template-columns: 1fr;
     }
-    
-    .hero__title {
-        font-size: 3.2rem;
+
+    .hero-panel {
+        max-width: 100%;
     }
-    
-    .hero__subtitle {
-        font-size: 1.1rem;
+
+    .hero__description {
+        max-width: 100%;
     }
 }

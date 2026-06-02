@@ -1,23 +1,88 @@
-# Raw Apparel Store
+# Raw Vibes - Tienda Urbana Chilena
 
-Base inicial para una tienda de ropa construida con WordPress y WooCommerce.
+Tienda de e-commerce personalizada con WordPress + WooCommerce para venta de ropa urbana premium en Chile.
 
-## Que vamos a construir
+## ✅ Estado Actual
 
-- Frontend personalizado para la marca.
-- Integracion con WooCommerce para productos, carrito, checkout y pedidos.
-- Panel administrativo usando WordPress.
-- Estructura lista para conectar pagos, envios y analitica.
+- ✅ Tema WordPress personalizado con diseño urbano
+- ✅ WooCommerce integrado y completamente configurado
+- ✅ Páginas de políticas, términos, cambios y devoluciones
+- ✅ Métodos de pago configurados (Transferencia bancaria)
+- ✅ Zonas de envío: Chile exprés ($9.990, gratis >$100k)
+- ✅ SEO meta tags, OpenGraph y Canonical URLs
+- ✅ Productos de ejemplo con categorías
+- ✅ Carrito AJAX y checkout funcional
+- ✅ Menús principal y footer asignados
 
-## Primeros pasos
+## 🎯 Próximos Pasos Principales
 
-1. Crear el tema personalizado.
-2. Instalar WordPress y WooCommerce.
-3. Activar el tema.
-4. Configurar productos, tallas, colores, pagos y envios.
-5. Pulir diseno, experiencia movil y checkout.
+1. **Integrar Plataforma de Pago Real**
+   - Ver `PLATAFORMAS_PAGO.md` para recomendaciones
+   - **Recomendación:** Transbank (pasarela oficial chilena)
+   - Instalar plugin WooCommerce Transbank Plus
 
-## Entorno local con Docker
+2. **Agregar Imágenes Reales**
+   - Subir imágenes de productos en WordPress admin
+   - Optimizar para web (JPG/WebP)
+
+3. **Configurar SSL/HTTPS en Producción**
+   - Necesario antes de procesar pagos
+   - Let's Encrypt recomendado
+
+## 🛠️ Setup Rápido
+
+```bash
+# 1. Levantar contenedores
+docker compose up -d
+
+# 2. Instalar y compilar Sass
+npm install
+npm run build
+
+# 3. Configurar tienda (crea productos, categorías, menus)
+docker compose exec wordpress php /var/www/html/wp-content/themes/raw-apparel-store/tools/setup-store.php
+
+# 4. Configurar backend (payment, shipping, policies)
+docker compose exec wordpress php /var/www/html/wp-content/themes/raw-apparel-store/tools/setup-backend.php
+
+# 5. Acceder
+# WordPress: http://localhost:8080
+# Admin: http://localhost:8080/wp-admin
+```
+
+## 📁 Estructura Proyecto
+
+```
+raw-apparel-store/
+├── header.php              # Encabezado + menú principal
+├── footer.php              # Pie + menú footer
+├── front-page.php          # Página de inicio (hero + destacados)
+├── page.php                # Páginas genéricas
+├── single-product.php      # Página individual producto
+├── archive-product.php     # Listado de productos/categorías
+├── functions.php           # Hooks, SEO meta tags, utilidades
+├── style.css               # Meta tema (importa main.css)
+├── woocommerce.php         # Fallback WooCommerce
+├── assets/
+│   ├── css/main.css        # CSS compilado (no editar)
+│   ├── js/main.js          # JS tema (menú mobile, AJAX)
+│   └── scss/               # Fuentes Sass
+│       ├── abstract/       # Variables y mixins
+│       ├── base/           # Reset, tipografía, utilities
+│       ├── components/     # Header, footer, botones, producto
+│       ├── layout/         # Hero, secciones, grid
+│       └── pages/          # Estilos específicos página
+├── tools/
+│   ├── setup-store.php     # Crea productos, categorías, menús
+│   └── setup-backend.php   # Configura pagos, envíos, políticas
+├── docker-compose.yml      # WordPress + MySQL
+├── package.json            # Build script Sass
+├── PLATAFORMAS_PAGO.md     # Guía integración pagos
+└── README.md               # Este archivo
+```
+
+## 🎨 Personalización
+
 
 Este proyecto incluye `docker-compose.yml` para levantar WordPress en tu computador.
 

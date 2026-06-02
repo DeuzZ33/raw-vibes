@@ -59,6 +59,68 @@ update_option('woocommerce_store_city', 'Santiago');
 update_option('woocommerce_store_postcode', '8320000');
 update_option('permalink_structure', '/%postname%/');
 
+function raw_setup_menu(string $name, array $items, string $location): void
+{
+    $menu = wp_get_nav_menu_object($name);
+    $menu_id = $menu ? $menu->term_id : wp_create_nav_menu($name);
+
+    foreach ($items as $item) {
+        $page = get_page_by_path($item['slug']);
+        if (!$page) {
+            continue;
+        }
+
+        $exists = false;
+        $menu_items = wp_get_nav_menu_items($menu_id);
+        if (is_array($menu_items)) {
+            foreach ($menu_items as $menu_item) {
+                if ((int) $menu_item->object_id === $page->ID) {
+                    $exists = true;
+                    break;
+                }
+            }
+        }
+
+        if (!$exists) {
+            wp_update_nav_menu_item(
+                $menu_id,
+                0,
+                [
+                    'menu-item-title' => $item['title'],
+                    'menu-item-object' => 'page',
+                    'menu-item-object-id' => $page->ID,
+                    'menu-item-type' => 'post_type',
+                    'menu-item-status' => 'publish',
+                ]
+            );
+        }
+    }
+
+    $locations = get_nav_menu_locations();
+    $locations[$location] = $menu_id;
+    set_theme_mod('nav_menu_locations', $locations);
+}
+
+raw_setup_menu(
+    'Principal',
+    [
+        ['slug' => 'inicio', 'title' => 'Inicio'],
+        ['slug' => 'tienda', 'title' => 'Tienda'],
+        ['slug' => 'mi-cuenta', 'title' => 'Mi cuenta'],
+    ],
+    'primary'
+);
+
+raw_setup_menu(
+    'Footer',
+    [
+        ['slug' => 'tienda', 'title' => 'Tienda'],
+        ['slug' => 'carrito', 'title' => 'Carrito'],
+        ['slug' => 'mi-cuenta', 'title' => 'Mi cuenta'],
+    ],
+    'footer'
+);
+
 function raw_setup_attribute(string $name, string $slug, array $terms): void
 {
     if (!function_exists('wc_get_attribute_taxonomies')) {
