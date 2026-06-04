@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import PaymentMethods from '../../components/checkout/PaymentMethods';
@@ -39,6 +39,36 @@ export default function PaymentShippingPage() {
   const [selectedPayment, setSelectedPayment] = useState<string | null>(null);
 
   const subtotal = cartSubtotal;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const rawCustomer = window.sessionStorage.getItem('rawCheckoutCustomerData');
+    if (!rawCustomer) {
+      router.replace('/');
+      return;
+    }
+
+    const storedShipping = window.sessionStorage.getItem('rawCheckoutShippingMethod');
+    if (storedShipping && shippingOptions.some((option) => option.id === storedShipping)) {
+      setSelectedShipping(storedShipping);
+    }
+
+    const storedPayment = window.sessionStorage.getItem('rawCheckoutPaymentMethod');
+    if (storedPayment && paymentOptions.some((option) => option.id === storedPayment)) {
+      setSelectedPayment(storedPayment);
+    }
+  }, [paymentOptions, router]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.sessionStorage.setItem('rawCheckoutShippingMethod', selectedShipping);
+  }, [selectedShipping]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !selectedPayment) return;
+    window.sessionStorage.setItem('rawCheckoutPaymentMethod', selectedPayment);
+  }, [selectedPayment]);
 
   const shippingCost = useMemo(() => {
     if (selectedShipping === 'express') return 7200;
@@ -110,7 +140,6 @@ export default function PaymentShippingPage() {
                       <PaymentTransferSection
                         orderNumber={`#${Date.now()}`}
                         total={subtotal + (selectedShipping === 'express' ? 7200 : selectedShipping === 'standard' ? 3500 : 0)}
-                        shippingMethod={selectedShipping}
                       />
                     </div>
                   )}

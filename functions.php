@@ -89,6 +89,7 @@ function raw_apparel_assets(): void
             [
                 'ajaxUrl' => admin_url('admin-ajax.php'),
                 'nonce'   => wp_create_nonce('wc-ajax'),
+                'createOrderNonce' => wp_create_nonce('raw_apparel_create_order_from_cart'),
             ]
         );
     }
@@ -678,11 +679,23 @@ function raw_apparel_create_order_from_cart(): void
         return;
     }
 
+    // CSRF protection: require a valid nonce for this AJAX endpoint
+    if (!check_ajax_referer('raw_apparel_create_order_from_cart', 'nonce', false)) {
+        wp_send_json_error(['message' => 'Petición no autorizada'], 403);
+        return;
+    }
+
     // Parse incoming data
     $billing_data = json_decode(wp_unslash($_POST['billing'] ?? '{}'), true);
     $shipping_data = json_decode(wp_unslash($_POST['shipping'] ?? '{}'), true);
     $payment_method = sanitize_text_field($_POST['paymentMethod'] ?? '');
     $shipping_method = sanitize_text_field($_POST['shippingMethod'] ?? '');
+    $request_token = sanitize_text_field($_POST['requestToken'] ?? '');
+
+    if (empty($request_token)) {
+        wp_send_json_error(['message' => 'Token de petición faltante']);
+        return;
+    }
 
     // Ensure arrays are always defined (json_decode can return null)
     if (!is_array($billing_data)) {
@@ -693,77 +706,216 @@ function raw_apparel_create_order_from_cart(): void
     }
 
     try {
+        // --- Whitelists
+        $allowed_payment_methods = ['bank_transfer', 'card'];
+        $allowed_shipping_methods = ['standard', 'express', 'pickup'];
+
+        if (!in_array($payment_method, $allowed_payment_methods, true)) {
+            wp_send_json_error(['message' => 'Método de pago no permitido']);
+            return;
+        }
+
+        if (!in_array($shipping_method, $allowed_shipping_methods, true)) {
+            wp_send_json_error(['message' => 'Método de envío no permitido']);
+            return;
+        }
+
+        // --- Sanitización y validación de direcciones
+        $sanitize_string = function ($v) {
+            return is_string($v) ? sanitize_text_field($v) : '';
+        };
+
+        $billing_clean = [];
+        if (is_array($billing_data)) {
+            $billing_clean = [
+                'firstName' => $sanitize_string($billing_data['firstName'] ?? ''),
+                'lastName' => $sanitize_string($billing_data['lastName'] ?? ''),
+                'email' => $sanitize_string($billing_data['email'] ?? ''),
+                'phone' => $sanitize_string($billing_data['phone'] ?? ''),
+                'address' => $sanitize_string($billing_data['address'] ?? ''),
+                'addressExtra' => $sanitize_string($billing_data['addressExtra'] ?? ''),
+                'city' => $sanitize_string($billing_data['city'] ?? ''),
+                'state' => $sanitize_string($billing_data['state'] ?? ''),
+                'postcode' => $sanitize_string($billing_data['postcode'] ?? ''),
+            ];
+        }
+
+        $shipping_clean = [];
+        if (is_array($shipping_data)) {
+            $shipping_clean = [
+                'address' => $sanitize_string($shipping_data['address'] ?? ''),
+                'addressExtra' => $sanitize_string($shipping_data['addressExtra'] ?? ''),
+                'city' => $sanitize_string($shipping_data['city'] ?? ''),
+                'state' => $sanitize_string($shipping_data['state'] ?? ''),
+                'postcode' => $sanitize_string($shipping_data['postcode'] ?? ''),
+            ];
+        }
+
+        // Required billing fields
+        $required_billing = ['firstName', 'lastName', 'email', 'phone', 'address', 'city', 'state'];
+        foreach ($required_billing as $key) {
+            if (empty($billing_clean[$key])) {
+                wp_send_json_error(['message' => 'Faltan datos de facturación obligatorios: ' . $key]);
+                return;
+            }
+        }
+
+        if (!filter_var($billing_clean['email'], FILTER_VALIDATE_EMAIL)) {
+            wp_send_json_error(['message' => 'Email de facturación inválido']);
+            return;
+        }
+
+        // Required shipping fields
+        $required_shipping = ['address', 'city', 'state'];
+        foreach ($required_shipping as $key) {
+            if (empty($shipping_clean[$key]) && empty($billing_clean[$key])) {
+                // allow fallback to billing fields if shipping not provided
+                wp_send_json_error(['message' => 'Faltan datos de envío obligatorios: ' . $key]);
+                return;
+            }
+        }
+
+        // --- Ensure cart has items
+        if ($cart->is_empty()) {
+            wp_send_json_error(['message' => 'El carrito está vacío']);
+            return;
+        }
+
+        // --- Prevent duplicate order creation for the same request token
+        $existing_orders = wc_get_orders([
+            'limit' => 1,
+            'meta_key' => 'raw_apparel_request_token',
+            'meta_value' => $request_token,
+            'return' => 'ids',
+        ]);
+
+        if (!empty($existing_orders)) {
+            $existing_order = wc_get_order($existing_orders[0]);
+            if ($existing_order) {
+                wp_send_json_success([
+                    'orderId' => $existing_order->get_id(),
+                    'orderKey' => $existing_order->get_order_key(),
+                    'orderNumber' => $existing_order->get_order_number(),
+                    'total' => $existing_order->get_total(),
+                ]);
+                return;
+            }
+        }
+
+        // --- Validate stock for each cart item before creating the order
+        foreach ($cart->get_cart() as $item) {
+            $product = wc_get_product($item['product_id'] ?? $item['data']->get_id());
+            if (!$product) {
+                wp_send_json_error(['message' => 'Producto no disponible actualmente.']);
+                return;
+            }
+
+            if (!$product->is_in_stock()) {
+                wp_send_json_error(['message' => 'El producto "' . $product->get_name() . '" no está en stock.']);
+                return;
+            }
+
+            if ($product->managing_stock()) {
+                $stock_quantity = $product->get_stock_quantity();
+                $requested_quantity = absint($item['quantity']);
+
+                if ($stock_quantity !== null && $requested_quantity > $stock_quantity) {
+                    wp_send_json_error(['message' => 'No hay suficiente stock para "' . $product->get_name() . '".']);
+                    return;
+                }
+            }
+        }
+
         // 1. Create order
         $order = wc_create_order();
 
-        // 2. Add products from cart
+        // 2. Add products from cart (server-side source of truth)
         foreach ($cart->get_cart() as $item_key => $item) {
-            $order->add_product($item['data'], $item['quantity']);
+            // Add product object and quantity; rely on WC product prices
+            $product = wc_get_product($item['product_id'] ?? $item['data']->get_id());
+            if ($product) {
+                $order->add_product($product, $item['quantity']);
+            }
         }
 
         // 3. Add shipping item with calculated cost based on selected method
-        // Map shipping method to cost (must match frontend hardcoded values in pagos-envios/page.tsx)
         $shipping_costs = [
-            'express' => 7200,  // CLP
-            'standard' => 3500, // CLP
-            'pickup' => 0,      // CLP (free)
+            'express' => 7200,
+            'standard' => 3500,
+            'pickup' => 0,
         ];
 
-        $shipping_cost = isset($shipping_costs[$shipping_method]) ? $shipping_costs[$shipping_method] : 0;
+        $shipping_cost = $shipping_costs[$shipping_method] ?? 0;
 
-        // Only add shipping item if there's a cost or method is explicitly set
-        if ($shipping_cost > 0 || !empty($shipping_method)) {
-            // Use WC_Order_Item_Shipping to properly register shipping in order
-            $shipping_item = new WC_Order_Item_Shipping();
-            $shipping_item->set_method_title('Envío - ' . ucfirst($shipping_method));
-            $shipping_item->set_method_id('raw_apparel_' . $shipping_method);
-            $shipping_item->set_total($shipping_cost);
-            $order->add_item($shipping_item);
+        // Add shipping item
+        $shipping_item = new WC_Order_Item_Shipping();
+        $shipping_item->set_method_title('Envío - ' . ucfirst($shipping_method));
+        $shipping_item->set_method_id('raw_apparel_' . $shipping_method);
+        $shipping_item->set_total($shipping_cost);
+        $order->add_item($shipping_item);
+
+        // 4. Set billing address
+        $order->set_address([
+            'first_name' => $billing_clean['firstName'],
+            'last_name' => $billing_clean['lastName'],
+            'company' => '',
+            'address_1' => $billing_clean['address'],
+            'address_2' => $billing_clean['addressExtra'] ?? '',
+            'city' => $billing_clean['city'],
+            'state' => $billing_clean['state'],
+            'postcode' => $billing_clean['postcode'] ?? '',
+            'country' => 'CL',
+            'email' => $billing_clean['email'],
+            'phone' => $billing_clean['phone'],
+        ], 'billing');
+
+        // 5. Set shipping address (fallback to billing when empty)
+        $order->set_address([
+            'first_name' => $billing_clean['firstName'],
+            'last_name' => $billing_clean['lastName'],
+            'company' => '',
+            'address_1' => $shipping_clean['address'] ?: $billing_clean['address'],
+            'address_2' => $shipping_clean['addressExtra'] ?: ($billing_clean['addressExtra'] ?? ''),
+            'city' => $shipping_clean['city'] ?: $billing_clean['city'],
+            'state' => $shipping_clean['state'] ?: $billing_clean['state'],
+            'postcode' => $shipping_clean['postcode'] ?: ($billing_clean['postcode'] ?? ''),
+            'country' => 'CL',
+        ], 'shipping');
+
+        // 6. Determine payment method mapping and existence of card_pending
+        $payment_gateways = WC()->payment_gateways();
+        $registered_gateways = [];
+        if ($payment_gateways) {
+            $registered_gateways = method_exists($payment_gateways, 'payment_gateways') ? $payment_gateways->payment_gateways() : [];
         }
 
-        // 4. Set billing address if provided (currently frontend always sends empty {})
-        if (!empty($billing_data)) {
-            $order->set_address([
-                'first_name' => $billing_data['firstName'] ?? '',
-                'last_name' => $billing_data['lastName'] ?? '',
-                'company' => $billing_data['company'] ?? '',
-                'address_1' => $billing_data['address'] ?? '',
-                'address_2' => $billing_data['addressExtra'] ?? '',
-                'city' => $billing_data['city'] ?? '',
-                'state' => $billing_data['state'] ?? '',
-                'postcode' => $billing_data['postcode'] ?? '',
-                'country' => 'CL',
-                'email' => $billing_data['email'] ?? '',
-                'phone' => $billing_data['phone'] ?? '',
-            ], 'billing');
-        }
+        $use_gateway_id = '';
+        $use_gateway_title = '';
 
-        // 5. Set shipping address if provided (currently frontend always sends empty {})
-        if (!empty($shipping_data)) {
-            $order->set_address([
-                'first_name' => $shipping_data['firstName'] ?? '',
-                'last_name' => $shipping_data['lastName'] ?? '',
-                'company' => $shipping_data['company'] ?? '',
-                'address_1' => $shipping_data['address'] ?? '',
-                'address_2' => $shipping_data['addressExtra'] ?? '',
-                'city' => $shipping_data['city'] ?? '',
-                'state' => $shipping_data['state'] ?? '',
-                'postcode' => $shipping_data['postcode'] ?? '',
-                'country' => 'CL',
-            ], 'shipping');
-        }
-
-        // 6. Set payment method
         if ($payment_method === 'bank_transfer') {
-            $order->set_payment_method_title('Transferencia Bancaria');
-            $order->set_payment_method('bacs');
+            $use_gateway_id = 'bacs';
+            $use_gateway_title = 'Transferencia Bancaria';
         } elseif ($payment_method === 'card') {
-            $order->set_payment_method_title('Tarjeta de Crédito/Débito');
-            $order->set_payment_method('card_pending');
+            if (isset($registered_gateways['card_pending'])) {
+                $use_gateway_id = 'card_pending';
+                $use_gateway_title = 'Tarjeta de Crédito/Débito';
+            } else {
+                // Fallback: prefer 'bacs' if card gateway not registered
+                $use_gateway_id = 'bacs';
+                $use_gateway_title = 'Transferencia Bancaria (fallback)';
+            }
         }
 
-        // 7. Calculate totals (NOW includes shipping item + products)
-        // This syncs backend total with frontend calculation
+        if ($use_gateway_id) {
+            $order->set_payment_method_title($use_gateway_title);
+            $order->set_payment_method($use_gateway_id);
+        }
+
+        if (!empty($request_token)) {
+            $order->update_meta_data('raw_apparel_request_token', $request_token);
+        }
+
+        // 7. Calculate totals on server (uses product prices, taxes, coupons from WC()->cart)
         $order->calculate_totals();
 
         // 8. Set status and save
@@ -773,7 +925,7 @@ function raw_apparel_create_order_from_cart(): void
         // 9. Empty the cart in session
         WC()->cart->empty_cart();
 
-        // 10. Return order details
+        // 10. Return order details (server authoritative)
         wp_send_json_success([
             'orderId' => $order->get_id(),
             'orderKey' => $order->get_order_key(),

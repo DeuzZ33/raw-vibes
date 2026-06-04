@@ -7,15 +7,8 @@ type Props = {
   orderNumber: string;
   total: number;
   onConfirm?: () => void;
+  isProcessing?: boolean;
 };
-
-function formatPrice(value: number) {
-  return new Intl.NumberFormat('es-CL', {
-    style: 'currency',
-    currency: 'CLP',
-    maximumFractionDigits: 0,
-  }).format(value);
-}
 
 function copyAll(text: string) {
   try {
@@ -25,7 +18,7 @@ function copyAll(text: string) {
   }
 }
 
-export default function BankTransferPayment({ orderNumber, total }: Props) {
+export default function BankTransferPayment({ orderNumber, total, onConfirm, isProcessing = false }: Props) {
   const [confirmed, setConfirmed] = useState(false);
 
   const details = {
@@ -103,12 +96,22 @@ export default function BankTransferPayment({ orderNumber, total }: Props) {
       </div>
 
       {!confirmed ? (
-        <button
-          onClick={() => setConfirmed(true)}
-          className="w-full rounded-[1.25rem] bg-gradient-to-r from-brand-accentDark via-brand-accent to-brand-accentDark px-6 py-4 text-base font-semibold uppercase tracking-[0.2em] text-white shadow-glow transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-[0_20px_50px_rgba(193,18,31,0.3)]"
-        >
-          Ya realicé la transferencia
-        </button>
+        onConfirm ? (
+          <button
+            onClick={onConfirm}
+            disabled={isProcessing}
+            className="w-full rounded-[1.25rem] bg-gradient-to-r from-brand-accentDark via-brand-accent to-brand-accentDark px-6 py-4 text-base font-semibold uppercase tracking-[0.2em] text-white shadow-glow transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-[0_20px_50px_rgba(193,18,31,0.3)] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-glow"
+          >
+            {isProcessing ? 'Procesando...' : 'Ya realicé la transferencia'}
+          </button>
+        ) : (
+          <button
+            onClick={() => setConfirmed(true)}
+            className="w-full rounded-[1.25rem] bg-gradient-to-r from-brand-accentDark via-brand-accent to-brand-accentDark px-6 py-4 text-base font-semibold uppercase tracking-[0.2em] text-white shadow-glow transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-[0_20px_50px_rgba(193,18,31,0.3)]"
+          >
+            Ya realicé la transferencia
+          </button>
+        )
       ) : (
         <div className="rounded-[1.25rem] border border-brand-accent/30 bg-brand-black/60 p-4">
           <p className="text-white font-semibold">Confirmación recibida</p>

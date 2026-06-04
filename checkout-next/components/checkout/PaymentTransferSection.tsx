@@ -1,28 +1,13 @@
-'use client';
+"use client";
 
 import { useState } from 'react';
-import { useCreateOrder } from './useCreateOrder';
 
 type Props = {
-  orderNumber?: string;
-  total?: number;
-  onConfirm?: () => void;
-  shippingMethod?: string;
+  orderNumber: string;
+  total: number;
 };
-
-function formatPrice(value: number | undefined) {
-  if (typeof value !== 'number') return '';
-  return new Intl.NumberFormat('es-CL', {
-    style: 'currency',
-    currency: 'CLP',
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
-export default function PaymentTransferSection({ orderNumber, total, onConfirm, shippingMethod }: Props) {
+export default function PaymentTransferSection({ orderNumber, total }: Props) {
   const [copied, setCopied] = useState(false);
-  const [confirmed, setConfirmed] = useState(false);
-  const [orderError, setOrderError] = useState<string | null>(null);
 
   const details = {
     titular: 'Tomás Espejo',
@@ -42,32 +27,6 @@ export default function PaymentTransferSection({ orderNumber, total, onConfirm, 
       setTimeout(() => setCopied(false), 2000);
     } catch (e) {
       // ignore
-    }
-  };
-
-  const { createOrder, loading: creating, error: createError } = useCreateOrder();
-
-  const handleConfirm = async () => {
-    setOrderError(null);
-
-    const result = await createOrder({
-      paymentMethod: 'bank_transfer',
-      shippingMethod: shippingMethod || '',
-    });
-
-    // Only confirm if order was successfully created with a valid orderId
-    if (result && result.orderId) {
-      setConfirmed(true);
-      // Redirect after a brief delay to show confirmation
-      setTimeout(() => {
-        window.location.href = `/orden-confirmada?id=${result.orderId}`;
-      }, 500);
-    } else if (createError) {
-      // Show error message if order creation failed
-      setOrderError(createError);
-    } else {
-      // Fallback error message if no specific error from hook
-      setOrderError('No se pudo procesar tu pedido. Intenta nuevamente.');
     }
   };
 
@@ -132,29 +91,14 @@ export default function PaymentTransferSection({ orderNumber, total, onConfirm, 
         </div>
       </div>
 
-      {!confirmed ? (
-        <div className="space-y-4">
-          {orderError && (
-            <div className="rounded-[1.25rem] border border-red-500/50 bg-red-950/30 p-4">
-              <p className="text-red-200 text-sm font-medium">{orderError}</p>
-              <p className="text-red-200/70 text-xs mt-2">Intenta nuevamente o contacta al soporte.</p>
-            </div>
-          )}
-          <button
-            onClick={handleConfirm}
-            disabled={creating}
-            className="w-full rounded-[1.25rem] bg-gradient-to-r from-brand-accentDark via-brand-accent to-brand-accentDark px-6 py-4 text-base font-semibold uppercase tracking-[0.2em] text-white shadow-glow transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-[0_20px_50px_rgba(193,18,31,0.3)] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-glow"
-          >
-            {creating ? 'Procesando...' : 'Ya realicé la transferencia'}
-          </button>
-        </div>
-      ) : (
-        <div className="rounded-[1.25rem] border border-brand-accent/30 bg-brand-black/60 p-4">
-          <p className="text-white font-semibold">Confirmación recibida</p>
-          <p className="mt-2 text-sm text-brand-silver/80">Número de pedido: <span className="font-mono text-brand-accent">{displayOrder}</span></p>
-          <p className="mt-2 text-sm text-brand-silver/80">Recuerda enviar el comprobante al correo <a className="text-brand-accent" href="mailto:rawvibe09@gmail.com">rawvibe09@gmail.com</a> para validar tu pago.</p>
-        </div>
-      )}
+      <div className="rounded-[1.25rem] border border-brand-accent/30 bg-brand-black/60 p-4">
+        <p className="text-white font-semibold">Número de pedido</p>
+        <p className="mt-2 text-sm text-brand-silver/80">
+          <span className="font-mono text-brand-accent">{displayOrder}</span>
+        </p>
+        <p className="mt-4 text-sm text-brand-silver/80">Monto a transferir: <span className="font-semibold text-white">{new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }).format(total)}</span></p>
+        <p className="mt-4 text-sm text-brand-silver/80">Envía el comprobante al correo <a className="text-brand-accent" href="mailto:rawvibe09@gmail.com">rawvibe09@gmail.com</a> para validar el pago.</p>
+      </div>
     </div>
   );
 }

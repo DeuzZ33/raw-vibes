@@ -4,17 +4,17 @@ import { Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useCartData } from '../../components/checkout/useCartData';
-import { usePaymentMethods } from '../../components/checkout/usePaymentMethods';
 import BankTransferPayment from '../../components/checkout/BankTransferPayment';
 import CardPayment from '../../components/checkout/CardPayment';
 import OrderSummary from '../../components/checkout/OrderSummary';
+import { useCreateOrder } from '../../components/checkout/useCreateOrder';
 
 function ConfirmationContent() {
   const searchParams = useSearchParams();
   const { items: products, subtotal } = useCartData();
-  const { methods: paymentMethods } = usePaymentMethods();
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { createOrder, error: createOrderError } = useCreateOrder();
 
   const method = searchParams.get('method') || 'card';
   const shipping = searchParams.get('shipping') || 'standard';
@@ -32,35 +32,18 @@ function ConfirmationContent() {
     setIsProcessing(true);
     setError(null);
 
-    try {
-      const win = window as any;
-      const ajaxUrl = win.rawVibes?.ajaxUrl || '/wp-admin/admin-ajax.php';
+    const result = await createOrder({
+      paymentMethod: method,
+      shippingMethod: shipping,
+    });
 
-      const response = await fetch(`${ajaxUrl}?action=raw_apparel_create_order_from_cart`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          paymentMethod: method,
-          shippingMethod: shipping,
-          billing: JSON.stringify({}),
-          shipping: JSON.stringify({}),
-        }),
-      });
-
-      const result = await response.json();
-
-      if (result.success) {
-        // Redirect to success page or show confirmation
-        window.location.href = `/orden-confirmada?id=${result.data.orderId}`;
-      } else {
-        setError(result.data?.message || 'Error al procesar el pedido');
-      }
-    } catch (err) {
-      setError('Error de conexión al procesar el pedido');
-    } finally {
-      setIsProcessing(false);
+    if (result?.orderId) {
+      window.location.href = `/orden-confirmada?id=${result.orderId}`;
+      return;
     }
+
+    setError(createOrderError || 'No se pudo procesar el pedido. Revisa tus datos y vuelve a intentar.');
+    setIsProcessing(false);
   };
 
   return (
@@ -93,6 +76,8 @@ function ConfirmationContent() {
                   <BankTransferPayment
                     orderNumber={orderNumber}
                     total={total}
+                    onConfirm={handleConfirm}
+                    isProcessing={isProcessing}
                   />
                 ) : (
                   <CardPayment orderNumber={orderNumber} total={total} onConfirm={handleConfirm} />
