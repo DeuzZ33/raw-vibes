@@ -1,0 +1,8 @@
+{
+  "/_not-found/page": "/_not-found",
+  "/_global-error/page": "/_global-error",
+  "/confirmacion-pago/page": "/confirmacion-pago",
+  "/orden-confirmada/page": "/orden-confirmada",
+  "/page": "/",
+  "/pagos-envios/page": "/pagos-envios"
+}

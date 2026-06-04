@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/pagos-envios/layout,_N_T_/pagos-envios/page,_N_T_/pagos-envios"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/pagos-envios/__PAGE__",
+    "/pagos-envios",
+    "/_index",
+    "/_head"
+  ]
+}

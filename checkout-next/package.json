@@ -1,0 +1,31 @@
+{
+  "name": "raw-vibe-checkout",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --turbo=false",
+    "build": "next build --webpack",
+    "export": "next build --webpack && next export",
+    "start": "next start",
+    "lint": "echo 'No lint configured for this Next.js version. Install ESLint or use a compatible Next CLI.'"
+  },
+  "dependencies": {
+    "next": "16.2.7",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.15"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "autoprefixer": "^10.4.19",
+    "postcss": "^8.4.46",
+    "tailwindcss": "^3.4.4",
+    "typescript": "^5.6.2"
+  }
+}

@@ -5,7 +5,9 @@
 // Colors
 $primary: #0a0a0a;
 $secondary: #ffffff;
-$accent: #c9a14d;           // Dorado raw / premium
+$brand-red: #ff2b2b;        // Rojo de marca
+$brand-silver: #bfbfbf;     // Plateado/gris neutro
+$accent: $brand-red;        // Color de acento principal (usar rojo de marca)
 $dark: #121212;
 $gray-dark: #1f1f1f;
 $gray-light: #f5f5f5;
